@@ -12,6 +12,7 @@ env/
 # IDE settings
 .vscode/
 .idea/
+data/processed/
 
 # Environment variables
 .env
