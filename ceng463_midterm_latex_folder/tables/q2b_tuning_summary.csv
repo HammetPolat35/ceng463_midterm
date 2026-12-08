@@ -1,0 +1,4 @@
+Model,Best_CV_Macro_F1,Best_Params
+Logistic Regression,0.5834952974642,"{'clf__C': 10.0, 'clf__class_weight': None}"
+Gaussian Naive Bayes,0.620627859436234,"scaler=QuantileNormal, var_smoothing=0.001"
+k-Nearest Neighbors,0.542425468990666,"{'clf__n_neighbors': 3, 'clf__weights': 'uniform'}"

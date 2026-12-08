@@ -1,0 +1,1118 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx,booktabs,tabularx,array,float,caption,needspace,amsmath}
+\usepackage[unicode,hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{pdflscape}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,skip=5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\title{\textbf{CENG 463 – Machine Learning Takehome Midterm Report}}
+\author{320201105-Hammet Polat}
+\date{}
+\begin{document}
+\maketitle
+
+
+\Needspace{4\baselineskip}
+\section*{1) Introduction, Research Questions, and Datasets}
+
+Machine learning models applied to real-world problems can produce unreliable or misleading results when data preparation is inadequate or improperly performed. This study presents a comprehensive machine learning workflow, covering data preparation and leakage prevention, classification, numerical regression, decision trees, ensemble learning, and reliable model evaluation and selection.
+
+Furthermore, this study establishes a reproducible, leakage-free experimental framework using two distinct datasets: a binary classification dataset and a regression dataset. Both datasets were strictly partitioned into training, validation, and test sets, with proportions of 60\%, 20\%, and 20\%, respectively.
+
+Rather than pursuing high accuracy within a single model family, this study systematically benchmarks linear, probabilistic, distance-based, tree-based, and ensemble architectures under a unified evaluation framework. Cross-validation and diagnostic stress tests are employed to assess model robustness and generalization capabilities. To ensure an unbiased estimation of final performance, the held-out test sets remain untouched throughout model development and selection and are evaluated only once at the end of the study.
+
+Guided by this experimental protocol, the study addresses five research questions. First, how effectively does stratified splitting preserve class balance compared to random splitting, and how significantly does data leakage inflate cross-validation results? Second, how do classical classifiers perform under class imbalance, and do weighting and oversampling improve classification performance? Third, how do regularized linear models handle correlated predictors, and how effectively do polynomial expansion and target transformation address non-linearity? Fourth, how do tree-based and ensemble methods balance bias and variance, and how do different feature importance methods compare? Finally, how robust are model rankings to feature corruption, sampling uncertainty, calibration, and multi-criteria evaluation, and how well do selected models generalize to unseen data?
+
+These questions are investigated using two UCI benchmark datasets. The Portuguese Bank Marketing dataset contains 4,521 records and is used for imbalanced binary classification. The post-outcome feature duration is excluded to prevent data leakage. Classification performance is primarily evaluated using Macro-F1, alongside ROC-AUC, PR-AUC and calibration error.
+
+The Seoul Bike Sharing Demand dataset contains 8,760 hourly observations and is used for continuous demand regression. Performance is primarily assessed using RMSE, alongside MAE, MedAE, and the frequency of negative predictions.
+
+\Needspace{4\baselineskip}
+\section*{2.1) Data Audit and Preprocessing}
+
+The initial examination of the Portuguese Bank Marketing dataset revealed no duplicate records but a significant class imbalance, with 11.52\% positive and 88.48\% negative outcomes across 4,521 observations. Missing values were also identified, particularly in the poutcome and contact features. Additionally, the balance variable exhibited a right-skewed distribution. One important issue was the duration feature, which represents the length of a phone call. Since call duration is not known before a customer accepts or rejects an offer, including it would introduce data leakage and give the models an unrealistic advantage. Therefore, this feature was excluded from the experiments.
+
+The Seoul Bike Sharing Demand dataset contained 8,760 hourly observations with no missing or duplicate records. The date feature was transformed into month information, while weekend information was added to indicators. The target variable, Rented\_\allowbreak{}Bike\_\allowbreak{}Count, showed a right-skewed distribution, with a mean of 704.6 and 295 zero values, all corresponding to non-functioning days. Rainfall and snowfall also contained a high proportion of zero values. Furthermore, a strong correlation was observed between temperature and dew point, indicating considerable overlap between these predictors.
+
+For both datasets, preprocessing was performed using consistent pipelines to prevent information from leaking between training and evaluation stages. Numerical features were imputed using median values and scaled when required by the selected models. Categorical features were imputed and converted into numerical representations using one-hot encoding. Additional transformations, such as polynomial feature expansion and distribution normalization, were applied where appropriate to evaluate their potential benefits for specific models.
+
+\Needspace{4\baselineskip}
+\section*{2.2) Leakage Control and Experimental Protocol}
+
+Both datasets were divided into training, validation, and test sets using a fixed 60/20/20 split. Stratified sampling was used for the Bank Marketing dataset to preserve its class distribution across partitions and random sampling was used on Seoul Bike dataset. The test sets were kept separate throughout model development and were reserved for a single final evaluation.
+
+To examine the importance of stratified sampling, 50 repeated experiments compared it with. Stratified sampling produced substantially more consistent class distributions, with an average positive-rate deviation approximately 26.7 times lower than random splitting.
+
+A separate leakage experiment was also conducted using the Bank Marketing dataset. Including the call duration feature increased Macro-F1 from 0.5682 to 0.7149 and ROC-AUC from 0.6986 to 0.8930 during cross-validation. These results demonstrate how using information unavailable at prediction time can artificially inflate model performance and lead to misleading conclusions.
+
+\Needspace{4\baselineskip}
+\section*{3) Methods and experimental design}
+
+\Needspace{4\baselineskip}
+\subsection*{Q1.a (q1\_experimental\_protocol.png)}
+
+I have selected the Portuguese Bank Marketing dataset from the UCI Machine Learning Repository. The primary objective is to predict whether a customer is likely to subscribe to a term deposit before contacting them through a telemarketing campaign.
+
+The dataset consists of 4,521 telemarketing records, with no duplicate entries. It is highly imbalanced, with 88.48\% of the observations belonging to the negative class (no) and 11.52\% to the positive class (yes).
+
+One of the features, duration, represents the length of a call in seconds. However, including this feature would introduce data leakage, as the call duration is unknown before the customer is contacted. Since the objective is to predict the outcome before making the call, I decided to exclude this feature from the dataset.
+
+The remaining numerical features are age, balance, day, campaign, pdays, and previous. The categorical features are job, marital, education, default, housing, loan, contact, month, and poutcome.
+
+There are no missing values in the numerical features. However, several categorical features contain missing values: poutcome (81.95\%), contact (29.29\%), education (4.14\%), and job (0.84\%).
+
+The balance feature exhibits a right-skewed distribution, with approximately 91.9\% of its values being positive. Another notable characteristic concerns the pdays feature. The value -1, which indicates that a customer was not previously contacted as part of a campaign, appears 3,705 times. Interestingly, this corresponds to the number of missing values in the poutcome feature.
+
+\begin{table}[H]
+\centering\small
+\caption{Bank Marketing feature audit (Q1a)}
+\label{tab:q1a_bank_feature_audit-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.640\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.640\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=3.040\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Feature} & \textbf{Dtype} & \textbf{Missing Count} & \textbf{Missing Pct} & \textbf{Unique Values} & \textbf{Audit Note} \\
+\midrule
+age & int64 & 0 & 0 & 67 &  \\
+job & object & 38 & 0.84 & 11 &  \\
+marital & object & 0 & 0 & 3 &  \\
+education & object & 187 & 4.14 & 3 &  \\
+default & object & 0 & 0 & 2 &  \\
+balance & int64 & 0 & 0 & 2353 & Negative balances (overdraft): 366 rows right-skewed \\
+housing & object & 0 & 0 & 2 &  \\
+loan & object & 0 & 0 & 2 &  \\
+contact & object & 1324 & 29.29 & 2 & Moderate missingness (\textasciitilde{}29\% unknown) \\
+day & int64 & 0 & 0 & 31 &  \\
+month & object & 0 & 0 & 12 &  \\
+duration & int64 & 0 & 0 & 875 & POST-OUTCOME LEAKAGE (unknown before call dropped from clean pipeline) \\
+campaign & int64 & 0 & 0 & 32 &  \\
+pdays & int64 & 0 & 0 & 292 & Sentinel value -1 (not previously contacted): 3705 rows \\
+previous & int64 & 0 & 0 & 24 &  \\
+poutcome & object & 3705 & 81.95 & 3 & High missingness (\textasciitilde{}82\% unknown) informative missing category \\
+y & object & 0 & 0 & 2 & Binary target variable (yes/no) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q1b (q1\_sampling\_comparison.csv)}
+
+The Bank Marketing dataset was partitioned once, using a random seed of 51, into three stratified subsets: 60\% for training, 20\% for validation, and 20\% for testing. Five-fold stratified cross-validation was performed on the training set to support hyperparameter tuning. The validation set was used for model comparison and calibration, while the test set remained untouched until the final evaluation to prevent test-set leakage.
+
+Across 50 repeated random splits using a 20\% test proportion, stratified sampling exhibited a lower deviation rate than random sampling in up to 26 instances. Random sampling can produce unrepresentative subsets, particularly when dealing with small or imbalanced datasets. However, stratified sampling is not appropriate for time-ordered datasets when temporal dependencies must be preserved. In such cases, randomly distributing observations across training and test sets may introduce data leakage if the training set contains observations that occur later in time than those in the test set.
+
+\begin{table}[H]
+\centering\small
+\caption{Stratified versus random sampling (Q1b)}
+\label{tab:q1b_sampling_comparison-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.858\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.195\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.858\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.147\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.084\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.858\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{} & \textbf{Sampling Method} & \textbf{Full Pos Rate} & \textbf{Mean Abs Deviation} & \textbf{Max Abs Deviation} & \textbf{Std Deviation} \\
+\midrule
+0 & Stratified & 0.1152 & 0.0003 & 0.0003 & 0 \\
+1 & Random & 0.1152 & 0.0086 & 0.0240 & 0.0059 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q1c}
+
+All preprocessing steps were implemented using scikit-learn's ColumnTransformer and Pipeline, with transformations fitted exclusively on the training folds to prevent data leakage.
+
+Numerical features were processed using median imputation, which is robust to skewed distributions such as that of the balance feature, followed by standardization using StandardScaler. Missing values in categorical features were replaced with a missing category, and one-hot encoding was applied with unknown categories ignored to ensure that previously unseen categories were safely handled during testing.
+
+Scaling and encoding are essential for several model families, including linear models such as Logistic Regression, distance-based models such as k-Nearest Neighbors, kernel-based models such as Support Vector Machines, and neural network models such as Multi-Layer Perceptrons. Without proper scaling, features with larger numerical ranges may disproportionately influence distance calculations, decision margins, and regularization penalties. Similarly, Naive Bayes models require numerical inputs, making categorical encoding necessary.
+
+In contrast, tree-based models such as Decision Trees, Random Forests, and Gradient Boosting rely on feature value ordering when determining splits and are therefore generally unaffected by monotonic scaling. Consequently, these models require imputation and categorical encoding but do not benefit significantly from standardization.
+
+\Needspace{4\baselineskip}
+\subsection*{Q1d}
+
+To demonstrate the impact of target leakage, a controlled experiment was conducted by comparing the valid cross-validation pipeline with an invalid variant that retained the duration feature. The models, cross-validation folds, and preprocessing procedures were kept identical to ensure a fair comparison.
+
+\begin{table}[H]
+\centering\small
+\caption{Leakage-safe versus post-outcome feature cross-validation (Q1d)}
+\label{tab:q1d_leakage_comparison-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=2.595\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.641\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.601\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.601\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.561\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Procedure} & \textbf{CV Macro F1 Mean} & \textbf{CV Macro F1 Std} & \textbf{CV ROC AUC Mean} & \textbf{CV ROC AUC Std} \\
+\midrule
+Valid Leakage-Safe Pipeline (no 'duration') & 0.5681 & 0.0177 & 0.6986 & 0.0456 \\
+INVALID\_\allowbreak{}LEAKAGE\_\allowbreak{}DEMO (with post-outcome 'duration') & 0.7149 & 0.0244 & 0.8930 & 0.0227 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+The results indicate that the invalid pipeline achieved higher Macro F1 and ROC AUC scores. However, this apparent improvement cannot be considered reliable because the duration feature introduces target leakage. Call duration provides information that is only available after the telemarketing interaction has taken place. For instance, a call lasting only a few seconds is unlikely to result in a successful subscription, whereas a longer interaction may indicate a higher likelihood of a positive outcome. Although these patterns can help the model distinguish between successful and unsuccessful calls, call duration cannot be known before contacting the customer. Therefore, including this feature would make the model unsuitable for the intended prediction task, despite its seemingly superior performance.
+
+\Needspace{4\baselineskip}
+\subsection*{Q1e}
+
+The dataset audit presented in table below and the experimental protocol illustrated in figure below summarize the feature characteristics and leakage-safe workflow adopted throughout this study.
+
+Even when an implementation runs without runtime errors, several silent failure modes can compromise the validity of the reported results. First, preprocessing leakage occurs when scalers, imputers, or encoders are fitted before data splitting or outside cross-validation folds. This allows information from the evaluation data to influence the training process, potentially leading to artificially inflated performance scores.
+
+Second, test-set peeking, also known as adaptive overfitting, undermines the reliability of generalization estimates when the held-out test set is repeatedly used for model selection, hyperparameter tuning, or threshold adjustment instead of being reserved exclusively for final evaluation.
+
+Third, post-outcome or structural leakage occurs when features unavailable at prediction time, such as the duration feature, are retained in the model, or when time-ordered or grouped observations are randomly divided between training and test sets. Such practices can produce deceptively high offline performance metrics that fail to generalize to real-world deployment.
+
+\begin{table}[H]
+\centering\small
+\caption{Bank Marketing feature audit summary (Q1e)}
+\label{tab:q1e_bank_feature_audit_summary-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.640\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.640\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.560\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=3.040\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Feature} & \textbf{Dtype} & \textbf{Missing Count} & \textbf{Missing Pct} & \textbf{Unique Values} & \textbf{Audit Note} \\
+\midrule
+age & int64 & 0 & 0 & 67 &  \\
+job & object & 38 & 0.84 & 11 &  \\
+marital & object & 0 & 0 & 3 &  \\
+education & object & 187 & 4.14 & 3 &  \\
+default & object & 0 & 0 & 2 &  \\
+balance & int64 & 0 & 0 & 2353 & Negative balances (overdraft): 366 rows right-skewed \\
+housing & object & 0 & 0 & 2 &  \\
+loan & object & 0 & 0 & 2 &  \\
+contact & object & 1324 & 29.29 & 2 & Moderate missingness (\textasciitilde{}29\% unknown) \\
+day & int64 & 0 & 0 & 31 &  \\
+month & object & 0 & 0 & 12 &  \\
+duration & int64 & 0 & 0 & 875 & POST-OUTCOME LEAKAGE (unknown before call dropped from clean pipeline) \\
+campaign & int64 & 0 & 0 & 32 &  \\
+pdays & int64 & 0 & 0 & 292 & Sentinel value -1 (not previously contacted): 3705 rows \\
+previous & int64 & 0 & 0 & 24 &  \\
+poutcome & object & 3705 & 81.95 & 3 & High missingness (\textasciitilde{}82\% unknown) informative missing category \\
+y & object & 0 & 0 & 2 & Binary target variable (yes/no) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=64mm,keepaspectratio]{figures/q1_experimental_protocol.png}
+\caption{\texttt{q1\_experimental\_protocol.png}}
+\label{fig:q1_experimental_protocol}
+\end{figure}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q2a}
+\noindent\begin{minipage}[t]{0.55\linewidth}
+\vspace{0pt}
+Three classifiers, namely Logistic Regression, Gaussian Naive Bayes, and k-Nearest Neighbors, were trained on processed dataset using the leakage-safe pipeline and evaluated on the validation set.
+
+Since the dataset contains a combination of categorical variables and skewed numerical features with negative values, Gaussian Naive Bayes was provided with a dense representation transformed using a Quantile Transformer with a normal output distribution. This transformation was fitted exclusively on the training data to better align the feature distributions with the model's Gaussian assumption.
+
+The majority-class dummy baseline consistently predicted the negative class, achieving an accuracy of 88.50\% but only 0.469 Macro-F1 and 0.500 ROC-AUC. These results demonstrate why accuracy alone is an unreliable evaluation metric for highly imbalanced datasets.
+
+On the validation set, Gaussian Naive Bayes achieved the highest Macro-F1 score of 0.631 and ROC-AUC score of 0.752, while Logistic Regression obtained the highest PR-AUC score of 0.334. Although Gaussian Naive Bayes generated more false positives, with 99 cases, and achieved a lower accuracy of 82.52\%, it identified the highest number of actual subscribers, correctly detecting 45 positive cases compared to only 14 for Logistic Regression.
+
+Therefore, Gaussian Naive Bayes represents the most practical default choice when failing to identify potential subscribers is considered more costly than contacting customers who ultimately do not subscribe.
+\end{minipage}\hfill\begin{minipage}[t]{0.42\linewidth}
+\vspace{0pt}
+
+\centering
+\includegraphics[width=\linewidth,height=93mm,keepaspectratio]{figures/q2_confusion_matrices.png}
+\captionof{figure}{\texttt{q2\_confusion\_matrices.png}}
+\label{fig:q2_confusion_matrices}
+
+\end{minipage}
+
+
+
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Classification validation metrics (Q2a)}
+\label{tab:q2a_validation_metrics-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.83333\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91667\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{Prec no} & \textbf{Rec no} & \textbf{F1 no} & \textbf{Prec yes} & \textbf{Rec yes} & \textbf{F1 yes} \\
+\midrule
+Dummy (Majority) & 0.8850 & 0.4695 & 0.5 & 0.1150 & 0.8850 & 1 & 0.9390 & 0 & 0 & 0 \\
+Logistic Regression & 0.8872 & 0.5773 & 0.7184 & 0.3341 & 0.8975 & 0.985 & 0.9392 & 0.5385 & 0.1346 & 0.2154 \\
+Gaussian Naive Bayes & 0.8252 & 0.6308 & 0.7516 & 0.3132 & 0.9224 & 0.87625 & 0.8987 & 0.3125 & 0.4327 & 0.3629 \\
+k-Nearest Neighbors & 0.8717 & 0.5567 & 0.5976 & 0.1744 & 0.8949 & 0.96875 & 0.9304 & 0.3421 & 0.125 & 0.1831 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q2b}
+
+Hyperparameter tuning was performed exclusively on the training split using the same five-fold stratified cross-validation protocol within the leakage-safe pipeline. Model configurations were selected based on their mean cross-validation Macro-F1 scores.
+
+Two hyperparameters were optimized for each non-dummy classifier. For Logistic Regression, these were the inverse regularization strength, C, and class weighting. For Gaussian Naive Bayes, the numerical scaling representation and variance smoothing parameter were optimized. For k-Nearest Neighbors, the neighborhood size and weighting scheme were tuned.
+
+Under this unified evaluation protocol, Gaussian Naive Bayes achieved the highest cross-validation Macro-F1 score of 0.621 with the QuantileNormal representation and a variance smoothing value of 0.001. This result suggests that transforming skewed numerical features into approximately normal distributions can improve the model's performance by providing more suitable feature distributions for its Gaussian likelihood estimates.
+
+Logistic Regression achieved a cross-validation Macro-F1 score of 0.583 with weaker regularization, using C = 10.0, and no class weighting. Meanwhile, k-Nearest Neighbors obtained the lowest score of 0.542 with a neighborhood size of three and uniform weighting. Its comparatively lower performance may reflect the challenges of distance-based classification in high-dimensional feature spaces created by one-hot encoding.
+
+\begin{table}[H]
+\centering\small
+\caption{Best classifier hyperparameters and cross-validation scores (Q2b)}
+\label{tab:q2b_tuning_summary-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.759\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.532\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.709\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Best CV Macro F1} & \textbf{Best Params} \\
+\midrule
+Logistic Regression & 0.5835 & \{'clf\_\allowbreak{}\_\allowbreak{}C': 10.0, 'clf\_\allowbreak{}\_\allowbreak{}class\_\allowbreak{}weight': None\} \\
+Gaussian Naive Bayes & 0.6206 & scaler=QuantileNormal, var\_\allowbreak{}smoothing=0.001 \\
+k-Nearest Neighbors & 0.5424 & \{'clf\_\allowbreak{}\_\allowbreak{}n\_\allowbreak{}neighbors': 3, 'clf\_\allowbreak{}\_\allowbreak{}weights': 'uniform'\} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q2c}
+
+Given the class imbalance, with 88.5\% of observations belonging to the negative class, the dummy baseline achieves an accuracy of 0.885 without correctly identifying any subscribers. Gaussian Naive Bayes obtains the highest Macro-F1 score of 0.631 and ROC-AUC score of 0.752, identifying 45 true positives while generating 99 false positives. Logistic Regression achieves the highest PR-AUC score of 0.334, with 14 true positives and 12 false positives, whereas k-Nearest Neighbors exhibits comparatively weaker overall performance.
+
+For this dataset, PR-AUC and Macro-F1 are particularly informative evaluation metrics. Accuracy is heavily influenced by the majority class, while ROC-AUC can provide an overly optimistic impression of performance under substantial class imbalance. In contrast, PR-AUC and Macro-F1 offer a more direct assessment of the trade-off between identifying potential subscribers and minimizing unsuccessful customer contacts.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=69mm,keepaspectratio]{figures/q2_roc_pr_curves.png}
+\caption{\texttt{q2\_roc\_pr\_curves.png}}
+\label{fig:q2_roc_pr_curves}
+\end{figure}
+
+
+\end{landscape}
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q2d}
+
+Unweighted Logistic Regression achieves an accuracy of 0.887 and a positive-class precision of 0.538, but a relatively low recall of 0.135. This indicates that the model identifies only a small proportion of actual subscribers while failing to detect the majority.
+
+In contrast, Logistic Regression with balanced class weights and training-only oversampling achieves lower accuracy scores of 0.719 and 0.701 and lower positive-class precision scores of 0.216 and 0.206, respectively. However, these approaches substantially improve positive-class recall to 0.548 and 0.558, respectively. By predicting the positive class more frequently, both models sacrifice overall accuracy and precision while successfully identifying approximately four times as many subscribers.
+
+Evaluating performance solely based on overall accuracy would suggest that unweighted Logistic Regression is superior, despite its failure to identify 86.5\% of actual subscribers. In the context of bank marketing, models incorporating class imbalance handling techniques may therefore be preferable when the cost of missing potential subscribers exceeds the cost of additional unsuccessful customer contacts.
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Class weighting and training-only oversampling (Q2d)}
+\label{tab:q2d_class_imbalance_comparison-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=2.09312\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89069\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{Prec no} & \textbf{Rec no} & \textbf{F1 no} & \textbf{Prec yes} & \textbf{Rec yes} & \textbf{F1 yes} \\
+\midrule
+LogReg (Unweighted) & 0.8872 & 0.5773 & 0.7184 & 0.3341 & 0.8975 & 0.985 & 0.9392 & 0.5385 & 0.1346 & 0.2154 \\
+LogReg (class\_\allowbreak{}weight='balanced') & 0.7190 & 0.5667 & 0.7216 & 0.3326 & 0.9266 & 0.74125 & 0.8236 & 0.2159 & 0.5481 & 0.3098 \\
+LogReg (Train-Only Oversampling) & 0.7013 & 0.5553 & 0.7180 & 0.3256 & 0.9260 & 0.72 & 0.8101 & 0.2057 & 0.5577 & 0.3005 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q2e}
+
+Twelve validation errors from the finalized Gaussian Naive Bayes model were analyzed without inspecting the held-out test labels. These errors consisted of six false positives with predicted subscription probabilities of 1.0 and six false negatives with predicted subscription probabilities of 0.0.
+
+The extreme probability estimates may result from fitting Gaussian distributions to sparse one-hot encoded categorical features and treating correlated features as conditionally independent. False positives are associated with relatively rare months with high subscription rates, including March, September, October, and December, the absence of personal loans, account balances reaching 13,658, or successful outcomes from previous campaigns. In contrast, false negatives exhibit characteristics commonly associated with non-subscribers, including no previous customer contact, active personal loans, lower account balances, and contact months between May and July.
+
+Potential improvement identified through validation error analysis is to model categorical features using Naive Bayes with Laplace smoothing. This approach could mitigate zero-frequency problems, reduce the excessive influence of rare categories, and improve the reliability of probability estimates. However, limitations arising from the conditional independence assumption would remain.
+
+\begin{table}[H]
+\centering
+\fontsize{8}{10}\selectfont
+\caption{High-confidence validation errors of Gaussian Naive Bayes (Q2e)}
+\label{tab:q2e_validation_errors-1}
+\setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.56838\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.78632\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.13675\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.38034\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.81197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.97436\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89316\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.73077\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.46154\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.56838\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.89316\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.05556\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.81197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.97436\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.21795\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.73077\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.73077\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.81197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.46154\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Age} & \textbf{Job} & \textbf{Marital} & \textbf{Education} & \textbf{Def.} & \textbf{Balance} & \textbf{Hous.} & \textbf{Loan} & \textbf{Contact} & \textbf{Day} & \textbf{Month} & \textbf{Camp.} & \textbf{Pdays} & \textbf{Prev.} & \textbf{Poutcome} & \textbf{True y} & \textbf{Pred. y} & \textbf{Prob. yes} & \textbf{Error type} \\
+\midrule
+34 & admin. & married & tertiary & no & 899 & yes & no & telephone & 19 & nov & 3 & 7 & 4 & success & 0 & 1 & 1 & FP \\
+33 & management & single & tertiary & no & 3170 & no & no & cellular & 28 & oct & 2 & -1 & 0 &  & 0 & 1 & 1 & FP \\
+35 & technician & married & secondary & no & 13658 & yes & no & telephone & 9 & dec & 2 & -1 & 0 &  & 0 & 1 & 1 & FP \\
+80 & management & married & primary & no & 6483 & no & no & telephone & 19 & oct & 1 & -1 & 0 &  & 0 & 1 & 1 & FP \\
+25 & management & single & tertiary & no & 553 & yes & no & cellular & 17 & sep & 4 & 479 & 1 & failure & 0 & 1 & 1 & FP \\
+31 & blue-collar & married & primary & no & 620 & no & no & cellular & 30 & mar & 1 & -1 & 0 &  & 0 & 1 & 1 & FP \\
+43 & entrepreneur & married & secondary & no & 104 & yes & no & cellular & 18 & jul & 3 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+39 & blue-collar & married & primary & no & 2303 & yes & no &  & 17 & jun & 3 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+54 & technician & married & secondary & no & -315 & no & yes & cellular & 10 & jul & 1 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+33 & blue-collar & married & secondary & no & 661 & yes & no & cellular & 18 & jul & 1 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+57 & retired & married & tertiary & no & 0 & yes & yes &  & 28 & may & 1 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+35 & technician & married & secondary & no & 4508 & yes & no & cellular & 18 & nov & 1 & -1 & 0 &  & 1 & 0 & 0 & FN \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\raggedright\footnotesize FP = false positive; FN = false negative. All listed errors are high-confidence predictions. Blank cells denote missing source values.
+\end{table}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q3a}
+
+The Seoul Bike Sharing Demand dataset consists of 8,760 hourly observations, with Rented\_\allowbreak{}Bike\_\allowbreak{}Count as the target variable and a mean of 704.6. The original Date column was transformed into two features, Month and Is\_Weekend, resulting in 14 predictors, including 11 numerical and three categorical features. The data audit confirms that no missing values are present. The target variable exhibits a right-skewed distribution with a skewness of 1.15 and is inherently non-negative, as negative rental counts are physically impossible.
+
+The dataset contains 295 observations corresponding to non-operating hours, during which rental counts are consistently zero. Excluding these observations from model training and assigning zero rentals directly during non-operating periods could have improved the performance of additive linear models. Retaining these observations is therefore acknowledged as a modeling limitation.
+
+Correlation analysis reveals strong multicollinearity between temperature and dew point temperature, with a correlation coefficient of 0.91. Rainfall and snowfall also exhibit highly zero-inflated distributions, with 94.0\% and 94.9\% zero values, respectively. These distributions, together with extreme rental demand observations, introduce additional modeling challenges.
+
+The dataset was partitioned into 60\% training, 20\% validation, and 20\% test sets using a fixed random seed of 51, allowing all four seasons to be represented in each partition. However, random hourly splitting disrupts the temporal structure of the dataset and may produce optimistic performance estimates due to temporal autocorrelation.
+
+All preprocessing operations, including imputation, standardization, one-hot encoding with the first category dropped, and optional second-degree polynomial feature expansion, were implemented using Pipeline and ColumnTransformer objects fitted exclusively on training data to prevent preprocessing leakage.
+
+\begin{table}[H]
+\centering\small
+\caption{Seoul Bike Sharing feature audit (Q3a)}
+\label{tab:q3a_bike_feature_audit-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.850\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.606\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.530\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.530\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.606\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=2.878\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Feature} & \textbf{Dtype} & \textbf{Missing Count} & \textbf{Unique Values} & \textbf{Mean or Mode} & \textbf{Audit Note} \\
+\midrule
+Rented\_\allowbreak{}Bike\_\allowbreak{}Count & int64 & 0 & 2166 & 704.6 & Right-skewed target (skew=1.15, zeros=295) \\
+Hour & int64 & 0 & 24 & 11.5 &  \\
+Temper\-ature\_\allowbreak{}C & float64 & 0 & 546 & 12.88 & Strongly collinear pair (r \textasciitilde{} 0.91) \\
+Humidity\_\allowbreak{}Pct & int64 & 0 & 90 & 58.23 &  \\
+Wind\_\allowbreak{}Speed\_\allowbreak{}ms & float64 & 0 & 65 & 1.72 &  \\
+Visibility\_\allowbreak{}10m & int64 & 0 & 1789 & 1436.83 &  \\
+Dew\_\allowbreak{}Point\_\allowbreak{}C & float64 & 0 & 556 & 4.07 & Strongly collinear pair (r \textasciitilde{} 0.91) \\
+Solar\_\allowbreak{}Radiation & float64 & 0 & 345 & 0.57 &  \\
+Rainfall\_\allowbreak{}mm & float64 & 0 & 61 & 0.15 & Zero-inflated (94.0\% zeros) \\
+Snowfall\_\allowbreak{}cm & float64 & 0 & 51 & 0.08 & Zero-inflated (94.9\% zeros) \\
+Seasons & object & 0 & 4 & Spring &  \\
+Holiday & object & 0 & 2 & No Holiday &  \\
+Functioning\_\allowbreak{}Day & object & 0 & 2 & Yes & Non-functioning days (always 0 rentals): 295 rows \\
+Month & int32 & 0 & 12 & 6.53 &  \\
+Is\_\allowbreak{}Weekend & int64 & 0 & 2 & 0.28 &  \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q3b}
+
+Six regression models were trained on the dataset; Dummy, OLS Linear, Ridge, Lasso, ElasticNet and second degree Polynomal Regression combined with Ridge. Dummy Regressor acts as a  baseline.
+
+All preprocessing steps were implemented using scikit-learn pipeline and ColumnTransformer objects. Numerical features were processed using median imputation and StandardScaler. Categorical features were processed using most frequent imputation and one-hot encoding with the first category dropped. Scaling was performed inside the pipelines to prevent data leakage.
+
+Hyperparameter tuning was performed exclusively on the training set using five-fold cross-validation with a random seed of 51. RMSE was used as the model selection metric. Polynomial Regression combined with Ridge achieved the lowest cross-validation RMSE of 346.59 bikes per hour with an alpha value of 2.9552, compared to approximately 434.7 for the regularized linear models.
+
+\begin{table}[H]
+\centering\small
+\caption{Best regression hyperparameters (Q3b)}
+\label{tab:q3b_tuning_summary-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.759\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.532\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.709\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Best CV RMSE} & \textbf{Best Params} \\
+\midrule
+Ridge & 434.68 & alpha=1.7783 \\
+Lasso & 434.69 & alpha=0.1528 \\
+ElasticNet & 434.69 & \{'reg\_\allowbreak{}\_\allowbreak{}alpha': 0.01, 'reg\_\allowbreak{}\_\allowbreak{}l1\_\allowbreak{}ratio': 0.9\} \\
+Poly(deg=2) + Ridge & 346.59 & alpha=2.9552 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q3c}
+
+For Polynomial Regression combined with Ridge, increasing the degree from one to two reduces both training and validation RMSE. This indicates that the model has improved compared to the first-degree model, which suffers from high bias and underfitting. At degree three, training error decreases while validation error increases, indicating overfitting and high variance. Increasing the alpha value reduces overfitting but does not completely eliminate it.
+
+A similar pattern occurs when varying the maximum depth of the Decision Tree. Both training and validation RMSE decrease steadily until a maximum depth of 10. Beyond this point, training error continues to decrease while validation error starts to increase, indicating that the model is overfitting due to high variance.
+
+These results show that increasing model complexity initially reduces bias and improves performance. However, excessive complexity increases variance and reduces the model's ability to generalize to unseen data.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/q3c_complexity_curves.png}
+\caption{\texttt{q3c\_complexity\_curves.png}}
+\label{fig:q3c_complexity_curves}
+\end{figure}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q3d}
+
+Five-fold cross-validation was used to find an optimal value for the regularization parameter. Using a seed of 51, Ridge produced a model with a CV RMSE of 434.68 with a corresponding alpha value of 1.7783. Similarly, Lasso produced a CV RMSE of 434.69 and had an alpha value of 0.1528. These results suggest that model complexity may be a greater limitation than overfitting.
+Unlike Lasso, Ridge uses L2 regularization to push regression coefficients towards zero, but does not remove them. Furthermore, Lasso can push regression coefficients to precisely zero. For example, the coefficient for Visibility\_10m is lowered by Ridge (from 0.90 in OLS) to 0.74 and further still to 0.13 by Lasso.
+A similar effect is seen with the highly co-related Temperature\_C and Dew\_Point\_C variables (correlation coefficient of 0.91). Again, Ridge maintains the regression coefficients of these variables at values similar to those found using OLS. However, Lasso places increased emphasis on Temperature\_C and lessens the importance of Dew\_Point\_C. Thus, it can be seen that Lasso has a propensity to emphasise particular variables within multi-collinear data.
+
+\begin{table}[H]
+\centering\small
+\caption{Regression coefficient comparison (Q3d)}
+\label{tab:q3d_coefficients-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.408\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.898\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.898\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.898\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.898\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Feature} & \textbf{OLS} & \textbf{Ridge} & \textbf{Lasso} & \textbf{ElasticNet} \\
+\midrule
+Functioning\_\allowbreak{}Day\_\allowbreak{}Yes & 937.47 & 926.83 & 930.85 & 906.33 \\
+Seasons\_\allowbreak{}Winter & -335.02 & -332.17 & -331.42 & -326.57 \\
+Temper\-ature\_\allowbreak{}C & 244.85 & 244.01 & 252.99 & 242.95 \\
+Humidity\_\allowbreak{}Pct & -216.06 & -216.08 & -211.02 & -215.79 \\
+Hour & 190.48 & 190.52 & 190.58 & 190.59 \\
+Seasons\_\allowbreak{}Summer & -151.31 & -148.42 & -146.24 & -142.69 \\
+Holiday\_\allowbreak{}No Holiday & 120.14 & 119.51 & 116.83 & 118.1 \\
+Seasons\_\allowbreak{}Spring & -110.12 & -107.39 & -105.59 & -101.99 \\
+Dew\_\allowbreak{}Point\_\allowbreak{}C & 95.79 & 96.35 & 84.97 & 96.71 \\
+Solar\_\allowbreak{}Radiation & -77.43 & -77.19 & -76.92 & -76.68 \\
+Rainfall\_\allowbreak{}mm & -63.23 & -63.19 & -63.2 & -63.09 \\
+Is\_\allowbreak{}Weekend & -25.77 & -25.65 & -25.56 & -25.4 \\
+Month & 13.61 & 14.07 & 14.39 & 15 \\
+Wind\_\allowbreak{}Speed\_\allowbreak{}ms & 12.51 & 12.38 & 12 & 12.1 \\
+Snowfall\_\allowbreak{}cm & 10.47 & 10.43 & 10.11 & 10.33 \\
+Visibility\_\allowbreak{}10m & -0.9 & -0.74 & -0.13 & -0.39 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q3e}
+
+Dummy Regressor had a poor performance on the validation set, with a high RMSE of 632.65 and MAE of 511.35 (bikes/hour). The four linear models had comparable performances to the Dummy Regressor, with an RMSE of 426, MAE of 322.4 and R² of 0.547.
+
+By introducing polynomial variables into the model, its performance was enhanced. RMSE and MAE both reduced by 21.9\% and 27.3\% respectively. Furthermore, the R² value rose to 0.7237, which indicates that the model can account for approximately 72.4\% of the variability in rental demand. On the test set, the model had an RMSE of 332.68, MAE of 231.59 and R² of 0.7312. As the validation and test performance are so comparable, it appears that the model works effectively on new data.
+
+Whilst the linear Ridge model does not predict peak rental demand particularly well, the polynomial model shows improved performance. However, even here, the model undershoots true rental levels in times of very high demand. Moreover, the residual graphs reveal that the magnitude of the model’s mistakes increases with predicted rental demand.
+
+On the validation set, the greatest errors all arose during peak times at 08:00 and 18:00 on weekdays. Again, in each case, the model underestimated rental demand and the error was between 1,346 and 1,573 bikes per hour. It therefore appears that despite utilising a second degree polynomial, the model is still not adequately modelling morning and evening rental peaks. Furthermore, the model does not predict rental demand as effectively in bad weather. Even in instances of light rain (0.1mm), where true levels of rentals were 189 and 225, the model predicted approximately 1,506 and 1,371 rentals respectively.
+
+There are several methods which may further enhance model performance. Rather than analysing the hour as a continuous variable, it could be converted to a categorical or cyclical variable, so as to more effectively analyse the daily rental trend. Likewise, another variable could be added to recognise when it is raining so that the model can more successfully anticipate rental levels in such circumstances. Lastly, as rental levels cannot be negative, predicted values could be restricted to a minimum of zero.
+
+\begin{table}[H]
+\centering\small
+\caption{Regression model performance on validation and test sets (Q3e)}
+\label{tab:q3e_regression_performance-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=2.118\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.775\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.775\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.093\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.775\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.775\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.885\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.806\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Val RMSE} & \textbf{RMSE} & \textbf{Test Minus Val RMSE} & \textbf{MAE} & \textbf{MedAE} & \textbf{R2} & \textbf{Neg Pred Count} \\
+\midrule
+Dummy (Mean) & 632.65 & 641.86 & 9.2041 & 521.39 & 473.88 & -0.0005 & 0 \\
+OLS Linear & 426.03 & 430.4 & 4.3679 & 329.41 & 266.19 & 0.5501 & 134 \\
+Ridge & 425.99 & 430.45 & 4.4569 & 329.41 & 265.93 & 0.5500 & 133 \\
+Lasso & 426.01 & 430.46 & 4.4452 & 329.39 & 265.94 & 0.5500 & 134 \\
+ElasticNet & 425.94 & 430.57 & 4.6296 & 329.43 & 265.48 & 0.5498 & 132 \\
+SELECTED: Poly(deg=2) + Ridge & 332.53 & 332.68 & 0.1528 & 231.59 & 157.51 & 0.7312 & 72 \\
+Poly(deg=2) + Ridge (log1p) & 347.76 & 339.31 & -8.4467 & 214.79 & 122.06 & 0.7204 & 29 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\begin{table}[H]
+\centering
+\fontsize{8}{10}\selectfont
+\caption{Largest validation residuals (Q3e)}
+\label{tab:q3e_largest_residuals-1}
+\setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.61044\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.99197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.99197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.99197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.14458\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.99197\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91566\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91566\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91566\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.06827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.22088\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.14458\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.68675\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91566\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.91566\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.06827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.06827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.06827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.37349\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Hour} & \textbf{Temp. (C)} & \textbf{Hum. (\%)} & \textbf{Wind (m/s)} & \textbf{Visibility (10 m)} & \textbf{Dew pt. (C)} & \textbf{Solar rad.} & \textbf{Rain (mm)} & \textbf{Snow (cm)} & \textbf{Season} & \textbf{Holiday} & \textbf{Func. day} & \textbf{Mo.} & \textbf{Wknd.} & \textbf{Actual} & \textbf{Pred.} & \textbf{Residual} & \textbf{Abs. error} & \textbf{Error dir.} \\
+\midrule
+8 & 20.5 & 90 & 1.9 & 490 & 18.7 & 0.53 & 0 & 0 & Autumn & No Holiday & Yes & 9 & 0 & 2059 & 486 & 1573 & 1573 & Under \\
+8 & 7.2 & 80 & 0.8 & 515 & 3.9 & 0.13 & 0 & 0 & Autumn & No Holiday & Yes & 11 & 0 & 1975 & 542.3 & 1432.7 & 1432.7 & Under \\
+18 & 25.3 & 56 & 2.8 & 1992 & 15.8 & 0.54 & 0 & 0 & Autumn & No Holiday & Yes & 9 & 0 & 3277 & 1859.7 & 1417.3 & 1417.3 & Under \\
+18 & 16.6 & 61 & 2.9 & 2000 & 9 & 0.16 & 0 & 0 & Autumn & No Holiday & Yes & 10 & 0 & 2857 & 1446.2 & 1410.8 & 1410.8 & Under \\
+8 & 22.2 & 95 & 1.6 & 389 & 21.3 & 0.26 & 0 & 0 & Summer & No Holiday & Yes & 6 & 0 & 2028 & 682 & 1346 & 1346 & Under \\
+18 & 29.2 & 35 & 2.7 & 1900 & 12.1 & 1.27 & 0 & 0 & Summer & No Holiday & Yes & 6 & 0 & 746 & 2066 & -1320 & 1320 & Over \\
+21 & 27.8 & 72 & 2 & 2000 & 22.2 & 0 & 0.1 & 0 & Summer & No Holiday & Yes & 8 & 0 & 189 & 1505.8 & -1316.8 & 1316.8 & Over \\
+21 & 22.4 & 72 & 1.5 & 1816 & 17 & 0 & 0.1 & 0 & Summer & No Holiday & Yes & 6 & 1 & 225 & 1370.9 & -1145.9 & 1145.9 & Over \\
+22 & 24 & 73 & 2.1 & 1541 & 18.8 & 0 & 0 & 0 & Autumn & No Holiday & Yes & 9 & 0 & 567 & 1683.2 & -1116.2 & 1116.2 & Over \\
+15 & 13.1 & 54 & 4.1 & 1264 & 3.9 & 1.98 & 0 & 0 & Spring & No Holiday & Yes & 4 & 1 & 62 & 1162.4 & -1100.4 & 1100.4 & Over \\
+\bottomrule
+\end{tabularx}
+\par\smallskip\raggedright\footnotesize Under/Over denote under-prediction and over-prediction, respectively. Func. day = functioning day; Wknd. = weekend.
+\end{table}
+
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=80mm,keepaspectratio]{figures/q3e_residual_diagnostics.png}
+\caption{\texttt{q3e\_residual\_diagnostics.png}}
+\label{fig:q3e_residual_diagnostics}
+\end{figure}
+\end{landscape}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q4a}
+
+Four tree-based models (Decision Tree, Random Forest, AdaBoost and HistGradientBoosting) were trained using the Bank Marketing dataset from Questions 1 and 2. All models used the same preprocessing pipeline, and their hyperparameters were tuned using 5-fold stratified cross-validation with Macro-F1 as the evaluation metric.
+
+Decision Tree achieved the highest accuracy (0.8971) and Macro-F1 (0.6513). However, its low ROC-AUC (0.6451) and positive-class recall (0.2500) show that it struggles to identify subscribing clients. AdaBoost showed similar limitations despite achieving an accuracy of 0.8684.
+
+Random Forest and HistGradientBoosting achieved similar ROC-AUC scores of around 0.753 and identified approximately twice as many subscribing clients as Decision Tree and AdaBoost. HistGradientBoosting performed slightly better than Random Forest in terms of accuracy, Macro-F1 and positive-class F1.
+
+Compared to Gaussian Naive Bayes, HistGradientBoosting achieved similar accuracy while improving PR-AUC from 0.3132 to 0.3550 and positive-class recall from 0.4327 to 0.5000. Overall, HistGradientBoosting provides a good balance between accuracy and the ability to identify subscribing clients.
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Tree-based and reference classifier validation comparison (Q4a)}
+\label{tab:q4a_validation_comparison-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.64557\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{Prec yes} & \textbf{Rec yes} & \textbf{F1 yes} & \textbf{Fit Sec} & \textbf{Infer ms} \\
+\midrule
+Q4: Decision Tree & 0.8971 & 0.6513 & 0.6451 & 0.2690 & 0.6341 & 0.25 & 0.3586 & 0.0293 & 10.13 \\
+Q4: Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.8230 & 0.6452 & 0.7528 & 0.3550 & 0.325 & 0.5 & 0.3939 & 1.4508 & 31.53 \\
+Q4: Random Forest & 0.8097 & 0.6344 & 0.7530 & 0.3514 & 0.3046 & 0.5096 & 0.3813 & 0.8984 & 230 \\
+Q2: Gaussian Naive Bayes & 0.8252 & 0.6308 & 0.7516 & 0.3132 & 0.3125 & 0.4327 & 0.3629 & 0.1229 & 22.05 \\
+Q4: AdaBoost & 0.8684 & 0.6157 & 0.6467 & 0.2591 & 0.3881 & 0.25 & 0.3041 & 0.5427 & 46.08 \\
+Q2: Logistic Regression & 0.8872 & 0.5773 & 0.7184 & 0.3341 & 0.5385 & 0.1346 & 0.2154 & 0.0282 & 10.61 \\
+Q2: k-Nearest Neighbors & 0.8717 & 0.5567 & 0.5976 & 0.1744 & 0.3421 & 0.125 & 0.1831 & 0.0177 & 96.62 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q4b}
+
+Three splitting criteria (Gini, Entropy and Log Loss) were compared using 5-fold cross-validation. The hyperparameters tuned were max\_depth, min\_samples\_leaf, ccp\_alpha and class\_weight.
+
+Entropy and log\_loss performed similarly getting 89\% accuracy and 70\% ROC\_AUC. Gini was a little behind compared to entropy and log\_loss in every aspect, however its tree structure is much more simpler. Tree Structure suggest that if poutcome is the root node and if it was a success, current outcome has a 44\% to be another succsess. Other key elements represented in the tree arecontact month, age and contract day in prdicting “yes” or “no”.
+
+Overall, Entropy and Log Loss performed slightly better than Gini in terms of Macro-F1 and ROC-AUC, while Gini produced a much simpler and easier-to-interpret tree.
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Decision Tree splitting criteria (Q4b)}
+\label{tab:q4b_criteria_comparison-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.68108\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.82703\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.82703\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.82703\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.77838\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.82703\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.48649\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.48649\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=3.25946\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Criterion} & \textbf{CV Macro-F1} & \textbf{Train Macro-F1} & \textbf{Val. Macro-F1} & \textbf{Val. accuracy} & \textbf{Val. ROC-AUC} & \textbf{Depth} & \textbf{Leaves} & \textbf{Best parameters} \\
+\midrule
+gini & 0.6222 & 0.6313 & 0.6513 & 0.8971 & 0.6451 & 3 & 5 & \{'clf\_\allowbreak{}\_\allowbreak{}ccp\_\allowbreak{}alpha': 0.002, 'clf\_\allowbreak{}\_\allowbreak{}class\_\allowbreak{}weight': None, 'clf\_\allowbreak{}\_\allowbreak{}max\_\allowbreak{}depth': 7, 'clf\_\allowbreak{}\_\allowbreak{}min\_\allowbreak{}samples\_\allowbreak{}leaf': 5\} \\
+entropy & 0.6295 & 0.6799 & 0.6640 & 0.8916 & 0.7041 & 13 & 26 & \{'clf\_\allowbreak{}\_\allowbreak{}ccp\_\allowbreak{}alpha': 0.002, 'clf\_\allowbreak{}\_\allowbreak{}class\_\allowbreak{}weight': None, 'clf\_\allowbreak{}\_\allowbreak{}max\_\allowbreak{}depth': None, 'clf\_\allowbreak{}\_\allowbreak{}min\_\allowbreak{}samples\_\allowbreak{}leaf': 5\} \\
+log\_\allowbreak{}loss & 0.6295 & 0.6799 & 0.6640 & 0.8916 & 0.7041 & 13 & 26 & \{'clf\_\allowbreak{}\_\allowbreak{}ccp\_\allowbreak{}alpha': 0.002, 'clf\_\allowbreak{}\_\allowbreak{}class\_\allowbreak{}weight': None, 'clf\_\allowbreak{}\_\allowbreak{}max\_\allowbreak{}depth': None, 'clf\_\allowbreak{}\_\allowbreak{}min\_\allowbreak{}samples\_\allowbreak{}leaf': 5\} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=60mm,keepaspectratio]{figures/q4b_decision_tree_top3.png}
+\caption{\texttt{q4b\_decision\_tree\_top3.png}}
+\label{fig:q4b_decision_tree_top3}
+\end{figure}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q4c}
+
+For the number of trees, validation Macro-F1 increases until n\_estimators=200, reaching approximately 0.637. After this point, validation performance starts to decline slightly while training Macro-F1 continues to increase. This suggests that adding more trees does not necessarily improve generalization and may provide diminishing returns.
+
+For max\_depth, both training and validation Macro-F1 increase as the depth increases up to 8. Beyond this point, training performance continues to improve significantly, while validation performance shows only small improvements. The gap becomes especially large after max\_depth=14, indicating high variance and a greater risk of overfitting.
+
+For max\_features, validation Macro-F1 reaches its highest value of approximately 0.652 at 0.5. After this point, both training and validation scores begin to decline. This suggests that using too many features at each split may reduce the diversity of the trees and negatively affect model performance.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/q4c_rf_complexity_curves.png}
+\caption{\texttt{q4c\_rf\_complexity\_curves.png}}
+\label{fig:q4c_rf_complexity_curves}
+\end{figure}
+
+
+\Needspace{0.65\textheight}
+\Needspace{4\baselineskip}
+\subsection*{Q4d}
+
+In the graphs we can see both AdaBoost and HistGradientBoosting no matter the learning rate are all showing heavy signs of overfitting. I could not really understood why this happened, I strain sampled my dataset and removed any column that might cause issues, I did not witness anything that might cause a data leakage.
+
+One possible reason why this might have happened is dataset being heavily imbalanced, where 88.5\% of the samples are “no”. Which makes model to difficult for the model to predict the minority class.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/q4d_boosting_complexity_curves.png}
+\caption{\texttt{q4d\_boosting\_complexity\_curves.png}}
+\label{fig:q4d_boosting_complexity_curves}
+\end{figure}
+
+
+Note: After I could not make sense of it I cross checked the Q4a models aswell and AdaBoost and HistGradientBoosting also shows overfitting attributes but DecisionTree and RandomForest doesn’t, which is weird because I use the same dataset. As you can see below training macro f1 for adaboost and gradientBoosting is much more than Val\_macro\_F1. But that is not the case for the Decision Tree and Random Forest. (If you wish to check out the full .csv u need to run q4\_with\_overfitting\_check.py and look for q4a\_tuning\_summary.csv which is in outputs/tables)
+
+\begin{table}[H]
+\centering\small
+\caption{Training, cross-validation and validation Macro-F1 (Q4d)}
+\label{tab:q4d_overfitting_check-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.475\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.813\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.930\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.782\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Train Macro F1} & \textbf{Best CV Macro F1} & \textbf{Val Macro F1} \\
+\midrule
+Decision Tree & 0.6313 & 0.6222 & 0.6513 \\
+Random Forest & 0.6969 & 0.6345 & 0.6344 \\
+AdaBoost & 0.8116 & 0.6076 & 0.6157 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.8797 & 0.6194 & 0.6452 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q4e}
+
+Decision Tree achieved the highest accuracy (0.8971) and Macro-F1 (0.6513), but this does not necessarily make it the best model for our task. Since AdaBoost and HistGradientBoosting showed significant overfitting, Random Forest seems to be the most balanced option, with a Rec\_yes of 0.5096, accuracy of 0.8097 and relatively low overfitting. However, it had the longest inference time (230 ms), while Decision Tree was the fastest to train (0.029 seconds).
+
+Looking at Random Forest's feature importance, MDI ranks poutcome as the most important feature, followed by month and contact. However, permutation importance on the validation set ranks month first, showing that different methods can produce different results.
+
+Feature importance can also be misleading. MDI may favour features with many possible split values, while permutation importance may underestimate correlated features because they contain similar information.
+
+Overall, Random Forest offers a reasonable balance between generalization and identifying potential subscribers. All models were tuned without using the test set.
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Classifier performance and computation times (Q4e)}
+\label{tab:q4e_validation_comparison-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.64557\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.92827\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{Prec yes} & \textbf{Rec yes} & \textbf{F1 yes} & \textbf{Fit Sec} & \textbf{Infer ms} \\
+\midrule
+Q4: Decision Tree & 0.8971 & 0.6513 & 0.6451 & 0.2690 & 0.6341 & 0.25 & 0.3586 & 0.0293 & 10.13 \\
+Q4: Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.8230 & 0.6452 & 0.7528 & 0.3550 & 0.325 & 0.5 & 0.3939 & 1.4508 & 31.53 \\
+Q4: Random Forest & 0.8097 & 0.6344 & 0.7530 & 0.3514 & 0.3046 & 0.5096 & 0.3813 & 0.8984 & 230 \\
+Q2: Gaussian Naive Bayes & 0.8252 & 0.6308 & 0.7516 & 0.3132 & 0.3125 & 0.4327 & 0.3629 & 0.1229 & 22.05 \\
+Q4: AdaBoost & 0.8684 & 0.6157 & 0.6467 & 0.2591 & 0.3881 & 0.25 & 0.3041 & 0.5427 & 46.08 \\
+Q2: Logistic Regression & 0.8872 & 0.5773 & 0.7184 & 0.3341 & 0.5385 & 0.1346 & 0.2154 & 0.0282 & 10.61 \\
+Q2: k-Nearest Neighbors & 0.8717 & 0.5567 & 0.5976 & 0.1744 & 0.3421 & 0.125 & 0.1831 & 0.0177 & 96.62 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=54mm,keepaspectratio]{figures/q4e_feature_importance.png}
+\caption{\texttt{q4e\_feature\_importance.png}}
+\label{fig:q4e_feature_importance}
+\end{figure}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\subsection*{Q5a}
+
+Five models from Q2 and Q4 were compared using cross-validation, focusing on the mean Macro-F1 and standard deviation across folds.
+
+Random Forest achieved the highest average Macro-F1 of 0.6345 with a relatively low standard deviation of 0.0284, showing good and consistent performance. Decision Tree had the second highest average (0.6222), but also the highest standard deviation (0.0498), indicating that its performance varies more between folds.
+
+Gaussian Naive Bayes achieved the lowest standard deviation (0.0275) with a Macro-F1 of 0.6206, making it one of the most consistent models. HistGradientBoosting achieved similar results, but its large training-CV performance gap from Q4 suggests significant overfitting. Logistic Regression had the lowest average Macro-F1 of 0.5835.
+
+Overall, Random Forest appears to be the most balanced candidate, with the highest average Macro-F1 and relatively stable performance across folds.
+
+\begin{table}[H]
+\centering\small
+\caption{Cross-validation candidate comparison (Q5a)}
+\label{tab:q5a_cv_candidates_comparison-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.540\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.971\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.910\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.910\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.910\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.910\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.849\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Candidate} & \textbf{CV Macro F1 Mean} & \textbf{CV Macro F1 Std} & \textbf{CV Macro F1 Min} & \textbf{CV Macro F1 Max} & \textbf{CV ROC AUC Mean} & \textbf{CV ROC AUC Std} \\
+\midrule
+Random Forest & 0.6345 & 0.0284 & 0.5999 & 0.6747 & 0.7259 & 0.0350 \\
+Decision Tree & 0.6222 & 0.0498 & 0.5442 & 0.6731 & 0.6144 & 0.0478 \\
+Gaussian Naive Bayes & 0.6206 & 0.0275 & 0.5915 & 0.6539 & 0.6985 & 0.0403 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.6194 & 0.0289 & 0.5706 & 0.6422 & 0.6875 & 0.0463 \\
+Logistic Regression & 0.5835 & 0.0280 & 0.5412 & 0.6109 & 0.7050 & 0.0486 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{0.55\textheight}
+\Needspace{4\baselineskip}
+\subsection*{Q5b}
+
+To test the robustness of the five models, Gaussian noise and missing values were introduced into the validation data at different severity levels. The same perturbations were used for all models to ensure a fair comparison.
+
+Under Gaussian noise, Gaussian Naive Bayes showed the best robustness, maintaining a Macro-F1 of around 0.63 even at the highest noise level. Decision Tree also performed relatively well, although its score decreased from 0.651 to 0.624. Random Forest and HistGradientBoosting were more sensitive to noise, with their Macro-F1 scores dropping from around 0.63–0.65 to approximately 0.55–0.56.
+
+When missing values were introduced, most models showed a smaller decrease in performance. Random Forest remained relatively stable, while Decision Tree and HistGradientBoosting showed a noticeable decline at 30\% missing values. Logistic Regression was the most affected at the highest missing-value level.
+
+Overall, Gaussian Naive Bayes was the most robust against numeric noise, while Random Forest handled missing values relatively well. These results show that a model with good performance on clean data may not necessarily perform well when the input data is corrupted.
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/q5b_robustness_curves.png}
+\caption{\texttt{q5b\_robustness\_curves.png}}
+\label{fig:q5b_robustness_curves}
+\end{figure}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q5c}
+
+Paired bootstrap was used to compare the models on the validation set. A total of 2,000 resamples were generated using 904 client records, with the same samples used for both models in each comparison.
+
+Random Forest achieved a higher Macro-F1 than Logistic Regression, with a difference of 0.0571 and a 95\% confidence interval of [0.0049, 0.1112]. Since this interval does not include zero, the results support a performance advantage for Random Forest.
+
+However, the confidence intervals for Random Forest against Gaussian Naive Bayes and Decision Tree both include zero, meaning we cannot confidently conclude that one model performs better than the other in terms of Macro-F1.
+
+Random Forest also achieved a higher ROC-AUC than Decision Tree, with a difference of 0.1079 and a confidence interval of [0.0610, 0.1563].
+
+Overall, these results suggest that Random Forest performs better than some alternatives, but small differences between models are not always statistically meaningful.
+
+\begin{table}[H]
+\centering
+\fontsize{8.5}{10.5}\selectfont
+\caption{Paired bootstrap differences on validation predictions (Q5c)}
+\label{tab:q5c_paired_bootstrap-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.60199\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.60199\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.60199\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83582\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model A} & \textbf{Model B} & \textbf{Sampling unit} & \textbf{N resamp.} & \textbf{Delta F1} & \textbf{F1 CI low} & \textbf{F1 CI high} & \textbf{F1 excl. zero} & \textbf{P(A>B) F1} & \textbf{Delta AUC} & \textbf{AUC CI low} & \textbf{AUC CI high} & \textbf{AUC excl. zero} & \textbf{P(A>B) AUC} \\
+\midrule
+Random Forest & Logistic Regression & Client record (N=904) & 2000 & 0.0571 & 0.0049 & 0.1112 & Yes & 0.981 & 0.0346 & -0.0021 & 0.0709 & No & 0.966 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & Logistic Regression & Client record (N=904) & 2000 & 0.0679 & 0.0160 & 0.1205 & Yes & 0.993 & 0.0344 & -0.0126 & 0.0803 & No & 0.9285 \\
+Random Forest & Gaussian Naive Bayes & Client record (N=904) & 2000 & 0.0036 & -0.0304 & 0.0404 & No & 0.584 & 0.0014 & -0.0328 & 0.0338 & No & 0.535 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & Random Forest & Client record (N=904) & 2000 & 0.0107 & -0.0231 & 0.0427 & No & 0.7325 & -0.0001 & -0.0344 & 0.0339 & No & 0.4885 \\
+Random Forest & Decision Tree & Client record (N=904) & 2000 & -0.0169 & -0.0673 & 0.0348 & No & 0.256 & 0.1079 & 0.0610 & 0.1563 & Yes & 1 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & Decision Tree & Client record (N=904) & 2000 & -0.0062 & -0.0597 & 0.0470 & No & 0.4095 & 0.1078 & 0.0567 & 0.1583 & Yes & 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q5d}
+
+Five models were compared using predictive performance, robustness, interpretability, computational cost and implementation complexity. Predictive performance was given the highest weight (40\%), followed by robustness (25\%), since accurate and reliable predictions are the main priorities for this task.
+
+Under these weights, Gaussian Naive Bayes achieved the highest overall score of 0.7141, followed by Random Forest with 0.6068. Although Random Forest had better predictive performance, Gaussian Naive Bayes performed better in robustness, computational efficiency and simplicity.
+
+The sensitivity analysis showed that changing the weights also changes the selected model. When predictive performance was given 60\% weight, HistGradientBoosting ranked first. However, Decision Tree became the best option when robustness or interpretability was given more importance.
+
+Overall, Gaussian Naive Bayes appears to be the best choice under the baseline weights, but the results show that model selection depends heavily on which criteria are prioritized.
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Multi-criteria selection scores (Q5d)}
+\label{tab:q5d_multicriteria_selection-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.66957\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.88696\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.88696\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.04348\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.88696\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.83478\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.93913\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.93913\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.93913\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.93913\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.88696\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.14783\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Candidate} & \textbf{Perf. raw} & \textbf{Robust. raw} & \textbf{Cost raw (log ms)} & \textbf{Interpret.} & \textbf{Simple} & \textbf{S performance} & \textbf{S robustness} & \textbf{S interpret.} & \textbf{S cost eff.} & \textbf{S simplicity} & \textbf{Weighted score} \\
+\midrule
+Gaussian Naive Bayes & 0.5790 & 0.6187 & 7.4941 & 0.7 & 0.85 & 0.6925 & 0.7034 & 0.7 & 0.7127 & 0.85 & 0.7141 \\
+Random Forest & 0.5933 & 0.6002 & 12.1597 & 0.4 & 0.55 & 1 & 0.3671 & 0.4 & 0 & 0.55 & 0.6068 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.5931 & 0.5984 & 10.7201 & 0.3 & 0.45 & 0.9954 & 0.3351 & 0.3 & 0.2199 & 0.45 & 0.5939 \\
+Decision Tree & 0.5469 & 0.6349 & 5.6130 & 1 & 0.9 & 0 & 1 & 1 & 1 & 0.9 & 0.59 \\
+Logistic Regression & 0.5533 & 0.5800 & 6.0997 & 0.85 & 0.95 & 0.1388 & 0 & 0.85 & 0.9257 & 0.95 & 0.3706 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\fontsize{9.5}{11.5}\selectfont
+\caption{Weight sensitivity analysis (Q5d)}
+\label{tab:q5d_weight_sensitivity-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.96596\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.26383\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.26383\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.60851\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.84255\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Weight scenario} & \textbf{Winner} & \textbf{Winner score} & \textbf{Runner-up} & \textbf{Runner-up score} & \textbf{Margin} & \textbf{Gaussian NB} & \textbf{Random Forest} & \textbf{Hist. GB} & \textbf{Decision Tree} & \textbf{Logistic Reg.} \\
+\midrule
+Baseline (Perf-Led: 40/25/15/10/10) & Gaussian Naive Bayes & 0.7141 & Random Forest & 0.6068 & 0.1073 & 0.7141 & 0.6068 & 0.5939 & 0.59 & 0.3706 \\
+Accuracy-First (60/20/5/10/5) & Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.7238 & Random Forest & 0.7209 & 0.0028 & 0.7049 & 0.7209 & 0.7238 & 0.395 & 0.2658 \\
+Robustness-Heavy (25/45/10/10/10) & Decision Tree & 0.74 & Gaussian Naive Bayes & 0.7159 & 0.0241 & 0.7159 & 0.5102 & 0.4966 & 0.74 & 0.3073 \\
+Compliance/Interpretable (25/15/35/10/15) & Decision Tree & 0.735 & Gaussian Naive Bayes & 0.7224 & 0.0126 & 0.7224 & 0.5276 & 0.4936 & 0.735 & 0.5673 \\
+Equal Weights (20/20/20/20/20) & Decision Tree & 0.78 & Gaussian Naive Bayes & 0.7317 & 0.0483 & 0.7317 & 0.4634 & 0.4601 & 0.78 & 0.5729 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\subsection*{Q5e}
+
+After completing model selection in Q5(d), Gaussian Naive Bayes was chosen as the final model. All hyperparameters were frozen before evaluating the models on the untouched test set.
+
+Gaussian Naive Bayes achieved an accuracy of 0.8254, Macro-F1 of 0.6178, ROC-AUC of 0.6954 and PR-AUC of 0.3005. Its validation Macro-F1 was 0.6308, showing only a small decrease of 0.013 on the test set.
+
+The confusion matrix shows that the model correctly identified 707 non-subscribers and 40 subscribers, but missed 64 actual subscribers. Random Forest achieved a higher test Macro-F1 of 0.6530, although the final model selection was not changed based on test results.
+
+One limitation of the study is the class imbalance, which makes predicting subscribers more difficult. The relatively small dataset and the use of a single train-validation-test split may also affect how well the results generalize. In addition, the models were evaluated on historical data, so their performance may change when applied to future customers.
+
+\begin{table}[H]
+\centering
+\fontsize{8.5}{10.5}\selectfont
+\caption{Final locked test-set evaluation (Q5e)}
+\label{tab:q5e_final_test_metrics-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.81013\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.15190\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.98734\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.15190\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Val. Macro-F1} & \textbf{Test accuracy} & \textbf{Test Macro-F1} & \textbf{F1 95\% CI} & \textbf{Val. minus test F1} & \textbf{Test ROC-AUC} & \textbf{AUC 95\% CI} & \textbf{Test PR-AUC} & \textbf{Test prec. yes} & \textbf{Test rec. yes} & \textbf{Test F1 yes} & \textbf{Test Brier} \\
+\midrule
+Dummy (Majority) & 0.4695 & 0.8851 & 0.4695 & [0.464, 0.475] & -3.58e-05 & 0.5 & [0.500, 0.500] & 0.1149 & 0 & 0 & 0 & 0.1149 \\
+Logistic Regression & 0.5773 & 0.8895 & 0.5671 & [0.518, 0.619] & 0.0102 & 0.7020 & [0.635, 0.757] & 0.3296 & 0.6 & 0.1154 & 0.1935 & 0.0909 \\
+Gaussian Naive Bayes [SELECTED] & 0.6308 & 0.8254 & 0.6178 & [0.574, 0.659] & 0.0130 & 0.6954 & [0.634, 0.750] & 0.3005 & 0.2985 & 0.3846 & 0.3361 & 0.1578 \\
+Decision Tree & 0.6513 & 0.8928 & 0.6009 & [0.549, 0.653] & 0.0505 & 0.6006 & [0.562, 0.644] & 0.2249 & 0.6296 & 0.1635 & 0.2595 & 0.0927 \\
+Random Forest & 0.6344 & 0.8287 & 0.6530 & [0.611, 0.697] & -0.0186 & 0.7301 & [0.671, 0.786] & 0.3838 & 0.3376 & 0.5096 & 0.4061 & 0.1764 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.6452 & 0.8331 & 0.6508 & [0.607, 0.693] & -0.0056 & 0.7297 & [0.668, 0.785] & 0.3580 & 0.3401 & 0.4808 & 0.3984 & 0.1286 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=54mm,keepaspectratio]{figures/q5e_final_test_summary.png}
+\caption{\texttt{q5e\_final\_test\_summary.png}}
+\label{fig:q5e_final_test_summary}
+\end{figure}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\section*{4.1 Validation Scheme}
+
+\begin{table}[H]
+\centering\small
+\caption{Validation scheme}
+\label{tab:section4_1_validation_scheme-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.786\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.107\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.107\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Property} & \textbf{Classification (Bank Marketing)} & \textbf{Regression (Bike Sharing)} \\
+\midrule
+Training Set & 60\% & 60\% \\
+Validation Set & 20\% & 20\% \\
+Test Set & 20\% & 20\% \\
+Splitting Method & Stratified Random Split & Random Split \\
+Cross-Validation & 5-Fold Stratified CV & 5-Fold CV* \\
+Primary Metric & Macro-F1 & RMSE \\
+Random Seed & 51 (fixed) & 51 (fixed) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\section*{4.2 Tuning Grids}
+
+Hyperparameter tuning was performed using GridSearchCV with 5-fold cross-validation. Different parameter combinations were tested for each model, and the best combinations were selected based on their cross-validation performance.
+
+For classification, Macro-F1 was used as the main evaluation metric, while RMSE was used for regression.
+
+\begin{table}[H]
+\centering\small
+\caption{Hyperparameter tuning grids}
+\label{tab:section4_2_tuning_grids-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.767\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.833\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.400\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Hyperparameter} & \textbf{Tested Values} \\
+\midrule
+Decision Tree & max\_\allowbreak{}depth & 3, 5, 7, 10, None \\
+ & min\_\allowbreak{}samples\_\allowbreak{}leaf & 5, 15, 30 \\
+ & ccp\_\allowbreak{}alpha & 0, 0.002, 0.005 \\
+ & class\_\allowbreak{}weight & None, balanced \\
+Random Forest & max\_\allowbreak{}depth & 6, 10, 16, None \\
+ & min\_\allowbreak{}samples\_\allowbreak{}leaf & 2, 5, 15 \\
+ & max\_\allowbreak{}features & sqrt, 0.5 \\
+ & class\_\allowbreak{}weight & None, balanced, balanced\_\allowbreak{}subsample \\
+AdaBoost & estimator max\_\allowbreak{}depth & 1, 2, 3 \\
+ & estimator class\_\allowbreak{}weight & None, balanced \\
+ & n\_\allowbreak{}estimators & 50, 100, 200 \\
+ & learning\_\allowbreak{}rate & 0.05, 0.2, 0.5, 1.0 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & learning\_\allowbreak{}rate & 0.03, 0.08, 0.15 \\
+ & max\_\allowbreak{}iter & 100, 200 \\
+ & max\_\allowbreak{}leaf\_\allowbreak{}nodes & 15, 31 \\
+ & min\_\allowbreak{}samples\_\allowbreak{}leaf & 20, 50 \\
+ & class\_\allowbreak{}weight & None, balanced \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\section*{4.3 Computing Environment}
+
+\begin{table}[H]
+\centering\small
+\caption{Computing environment}
+\label{tab:section4_3_computing_environment-1}
+\setlength{\tabcolsep}{3.2pt}\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.514\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.486\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Component} & \textbf{Specification} \\
+\midrule
+CPU & 12th Gen Intel® Core™ i7-12700H (20 logical processors) \\
+GPU & NVIDIA GeForce RTX 3050 (4 GB VRAM) \\
+RAM & 16 GB \\
+Operating System & Ubuntu 24.04.5 LTS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\Needspace{4\baselineskip}
+\section*{5. Results (properly labeled tables and plots) and interpretation}
+
+The experiments show that accuracy alone can be misleading on the imbalanced Bank Marketing dataset. Random Forest achieved the highest mean cross-validation Macro-F1 (0.6345), while Gaussian Naive Bayes offered a better balance under the multi-criteria evaluation. AdaBoost and HistGradientBoosting showed larger training--validation performance gaps. For the Seoul Bike Sharing task, second-degree Polynomial Ridge reduced validation RMSE by approximately 21.9\% compared with linear Ridge, although peak rental demand remained difficult to predict.
+
+Table~\ref{tab:section5_summary} summarizes representative validation results for both tasks. Higher Macro-F1 is better for classification, while lower RMSE is better for regression.
+
+\begin{table}[H]
+\centering\small
+\caption{Summary of representative validation results for classification and regression}
+\label{tab:section5_summary}
+\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.23\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.24\linewidth}r@{}}
+\toprule
+\textbf{Task} & \textbf{Model} & \textbf{Primary metric} & \textbf{Validation score} \\
+\midrule
+Bank Marketing & Dummy (Majority) & Macro-F1 & 0.4695 \\
+& Gaussian Naive Bayes & Macro-F1 & 0.6308 \\
+& Random Forest & Macro-F1 & 0.6344 \\
+\addlinespace[4pt]
+Seoul Bike Sharing & Dummy (Mean) & RMSE (bikes/hour) & 632.65 \\
+& Ridge & RMSE (bikes/hour) & 425.99 \\
+& Polynomial Ridge (degree 2) & RMSE (bikes/hour) & 332.53 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All detailed results, including numbered tables, plots and their interpretations, are presented under their corresponding questions (Q1--Q5). The final model-selection rationale and test-set evaluation are discussed separately in Section 7.
+
+\Needspace{4\baselineskip}
+\section*{6. Error Analysis, Robustness, Uncertainty, and Limitations}
+
+The error analysis showed that some models struggled to generalize well to unseen data. In particular, AdaBoost and HistGradientBoosting showed significant signs of overfitting, with much higher training Macro-F1 scores than validation scores.
+
+The robustness experiments showed that model performance can change when noise or missing values are introduced. Gaussian Naive Bayes was the most resistant to Gaussian noise, while Random Forest handled missing values relatively well.
+
+The paired bootstrap analysis showed that some performance differences between models were uncertain, as their 95\% confidence intervals included zero. This means that small differences in performance do not necessarily indicate that one model is better than another.
+
+The main limitations of the study include class imbalance, the relatively small dataset and the use of a single train-validation-test split. These factors may affect how well the results generalize to new data.
+
+\begin{landscape}
+\small\setlength{\parskip}{3pt}\setlength{\intextsep}{5pt}
+\Needspace{4\baselineskip}
+\section*{7. Final model-selection rationale and test-set evaluation}
+
+Overall, the experiments showed that no single model performed best in every aspect. Random Forest achieved the highest test Macro-F1 (0.6530), ROC-AUC (0.7301) and PR-AUC (0.3838) among the classification models. However, Gaussian Naive Bayes was selected as the final model based on the multi-criteria evaluation, which also considered robustness, interpretability and computational cost.
+
+The selected model achieved a test accuracy of 0.8254 and Macro-F1 of 0.6178, which was close to its validation Macro-F1 of 0.6308. This suggests that its performance was relatively consistent across the two datasets.
+
+\begin{table}[H]
+\centering
+\fontsize{8.5}{10.5}\selectfont
+\caption{Final classifier metrics and confidence intervals (Section 7)}
+\label{tab:section7_final_test_metrics-1}
+\setlength{\tabcolsep}{2.3pt}\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.81013\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.15190\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.98734\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=1.15190\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X>{\hsize=0.87764\hsize\linewidth=\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Val. Macro-F1} & \textbf{Test accuracy} & \textbf{Test Macro-F1} & \textbf{F1 95\% CI} & \textbf{Val. minus test F1} & \textbf{Test ROC-AUC} & \textbf{AUC 95\% CI} & \textbf{Test PR-AUC} & \textbf{Test prec. yes} & \textbf{Test rec. yes} & \textbf{Test F1 yes} & \textbf{Test Brier} \\
+\midrule
+Dummy (Majority) & 0.4695 & 0.8851 & 0.4695 & [0.464, 0.475] & -3.58e-05 & 0.5 & [0.500, 0.500] & 0.1149 & 0 & 0 & 0 & 0.1149 \\
+Logistic Regression & 0.5773 & 0.8895 & 0.5671 & [0.518, 0.619] & 0.0102 & 0.7020 & [0.635, 0.757] & 0.3296 & 0.6 & 0.1154 & 0.1935 & 0.0909 \\
+Gaussian Naive Bayes [SELECTED] & 0.6308 & 0.8254 & 0.6178 & [0.574, 0.659] & 0.0130 & 0.6954 & [0.634, 0.750] & 0.3005 & 0.2985 & 0.3846 & 0.3361 & 0.1578 \\
+Decision Tree & 0.6513 & 0.8928 & 0.6009 & [0.549, 0.653] & 0.0505 & 0.6006 & [0.562, 0.644] & 0.2249 & 0.6296 & 0.1635 & 0.2595 & 0.0927 \\
+Random Forest & 0.6344 & 0.8287 & 0.6530 & [0.611, 0.697] & -0.0186 & 0.7301 & [0.671, 0.786] & 0.3838 & 0.3376 & 0.5096 & 0.4061 & 0.1764 \\
+Hist\allowbreak{}Gradient\allowbreak{}Boosting & 0.6452 & 0.8331 & 0.6508 & [0.607, 0.693] & -0.0056 & 0.7297 & [0.668, 0.785] & 0.3580 & 0.3401 & 0.4808 & 0.3984 & 0.1286 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{landscape}
+
+
+\Needspace{4\baselineskip}
+\section*{8. LLM Usage Disclosure}
+
+ChatGPT was used as an assistant throughout the project for organizing the folder structure,  code development, debugging errors and improving code readability. It was also used during report writing to get feedback on interpretations, improve grammar and make explanations clearer.
+
+\Needspace{4\baselineskip}
+\section*{9.1 Reproducibility appendix (commands, links, configurations)}
+
+\begin{itemize}
+
+\item Github repo: \url{https://github.com/HammetPolat35/ceng463_midterm}
+
+\item Both HistGradientBoosting and AdaBoost shows overfitting. Most likely reason is dataset being heavily imbalanced.
+
+\item To replicate just run “run.sh”.
+
+\end{itemize}
+
+\Needspace{4\baselineskip}
+\section*{9.2 References}
+
+\begin{itemize}
+
+\item Hastie, T., Tibshirani, R., \& Friedman, J. (2009). The Elements of Statistical Learning: Data Mining, Inference, and Prediction (2nd ed.). Springer.
+
+\item Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., \& Duchesnay, É. (2011).
+
+\end{itemize}
+
+\end{document}

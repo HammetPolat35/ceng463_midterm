@@ -1,0 +1,7 @@
+Task,Model,Primary metric,Validation score
+Bank Marketing,Dummy (Majority),Macro-F1,0.4695
+Bank Marketing,Gaussian Naive Bayes,Macro-F1,0.6308
+Bank Marketing,Random Forest,Macro-F1,0.6344
+Seoul Bike Sharing,Dummy (Mean),RMSE (bikes/hour),632.65
+Seoul Bike Sharing,Ridge,RMSE (bikes/hour),425.99
+Seoul Bike Sharing,Polynomial Ridge (degree 2),RMSE (bikes/hour),332.53

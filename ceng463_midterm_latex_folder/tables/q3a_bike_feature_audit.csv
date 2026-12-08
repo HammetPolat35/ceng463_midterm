@@ -1,0 +1,16 @@
+Feature,Dtype,Missing_Count,Unique_Values,Mean_or_Mode,Audit_Note
+Rented_Bike_Count,int64,0,2166,704.6,"Right-skewed target (skew=1.15, zeros=295)"
+Hour,int64,0,24,11.5,
+Temperature_C,float64,0,546,12.88,Strongly collinear pair (r ~ 0.91)
+Humidity_Pct,int64,0,90,58.23,
+Wind_Speed_ms,float64,0,65,1.72,
+Visibility_10m,int64,0,1789,1436.83,
+Dew_Point_C,float64,0,556,4.07,Strongly collinear pair (r ~ 0.91)
+Solar_Radiation,float64,0,345,0.57,
+Rainfall_mm,float64,0,61,0.15,Zero-inflated (94.0% zeros)
+Snowfall_cm,float64,0,51,0.08,Zero-inflated (94.9% zeros)
+Seasons,object,0,4,Spring,
+Holiday,object,0,2,No Holiday,
+Functioning_Day,object,0,2,Yes,Non-functioning days (always 0 rentals): 295 rows
+Month,int32,0,12,6.53,
+Is_Weekend,int64,0,2,0.28,

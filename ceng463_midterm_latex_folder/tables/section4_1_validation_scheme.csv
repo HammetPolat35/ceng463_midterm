@@ -1,0 +1,8 @@
+Property,Classification (Bank Marketing),Regression (Bike Sharing)
+Training Set,60%,60%
+Validation Set,20%,20%
+Test Set,20%,20%
+Splitting Method,Stratified Random Split,Random Split
+Cross-Validation,5-Fold Stratified CV,5-Fold CV*
+Primary Metric,Macro-F1,RMSE
+Random Seed,51 (fixed),51 (fixed)

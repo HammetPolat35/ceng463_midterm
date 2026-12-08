@@ -1,0 +1,11 @@
+,Hour,Temperature_C,Humidity_Pct,Wind_Speed_ms,Visibility_10m,Dew_Point_C,Solar_Radiation,Rainfall_mm,Snowfall_cm,Seasons,Holiday,Functioning_Day,Month,Is_Weekend,actual,predicted,residual,abs_error,error_dir
+0,8,20.5,90,1.9,490,18.7,0.53,0.0,0.0,Autumn,No Holiday,Yes,9,0,2059,486.0,1573.0,1573.0,Under-Prediction
+1,8,7.2,80,0.8,515,3.9,0.13,0.0,0.0,Autumn,No Holiday,Yes,11,0,1975,542.3,1432.7,1432.7,Under-Prediction
+2,18,25.3,56,2.8,1992,15.8,0.54,0.0,0.0,Autumn,No Holiday,Yes,9,0,3277,1859.7,1417.3,1417.3,Under-Prediction
+3,18,16.6,61,2.9,2000,9.0,0.16,0.0,0.0,Autumn,No Holiday,Yes,10,0,2857,1446.2,1410.8,1410.8,Under-Prediction
+4,8,22.2,95,1.6,389,21.3,0.26,0.0,0.0,Summer,No Holiday,Yes,6,0,2028,682.0,1346.0,1346.0,Under-Prediction
+5,18,29.2,35,2.7,1900,12.1,1.27,0.0,0.0,Summer,No Holiday,Yes,6,0,746,2066.0,-1320.0,1320.0,Over-Prediction
+6,21,27.8,72,2.0,2000,22.2,0.0,0.1,0.0,Summer,No Holiday,Yes,8,0,189,1505.8,-1316.8,1316.8,Over-Prediction
+7,21,22.4,72,1.5,1816,17.0,0.0,0.1,0.0,Summer,No Holiday,Yes,6,1,225,1370.9,-1145.9,1145.9,Over-Prediction
+8,22,24.0,73,2.1,1541,18.8,0.0,0.0,0.0,Autumn,No Holiday,Yes,9,0,567,1683.2,-1116.2,1116.2,Over-Prediction
+9,15,13.1,54,4.1,1264,3.9,1.98,0.0,0.0,Spring,No Holiday,Yes,4,1,62,1162.4,-1100.4,1100.4,Over-Prediction

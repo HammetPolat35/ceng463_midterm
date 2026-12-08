@@ -1,0 +1,18 @@
+,Feature,Dtype,Missing_Count,Missing_Pct,Unique_Values,Audit_Note
+0,age,int64,0,0.0,67,
+1,job,object,38,0.84,11,
+2,marital,object,0,0.0,3,
+3,education,object,187,4.14,3,
+4,default,object,0,0.0,2,
+5,balance,int64,0,0.0,2353,Negative balances (overdraft): 366 rows; right-skewed
+6,housing,object,0,0.0,2,
+7,loan,object,0,0.0,2,
+8,contact,object,1324,29.29,2,Moderate missingness (~29% unknown)
+9,day,int64,0,0.0,31,
+10,month,object,0,0.0,12,
+11,duration,int64,0,0.0,875,POST-OUTCOME LEAKAGE (unknown before call; dropped from clean pipeline)
+12,campaign,int64,0,0.0,32,
+13,pdays,int64,0,0.0,292,Sentinel value -1 (not previously contacted): 3705 rows
+14,previous,int64,0,0.0,24,
+15,poutcome,object,3705,81.95,3,High missingness (~82% unknown); informative missing category
+16,y,object,0,0.0,2,Binary target variable (yes/no)

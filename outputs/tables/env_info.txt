@@ -1,0 +1,4 @@
+OS: Linux 7.0.0-44-generic
+CPU: x86_64
+Python: 3.12.3
+NumPy: 1.26.4 | Pandas: 2.1.4 | Scikit-Learn: 1.4.1.post1

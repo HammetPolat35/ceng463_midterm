@@ -1,0 +1,5 @@
+,Model,Best_CV_RMSE,Best_Params
+0,Ridge,434.68368603816754,alpha=1.7783
+1,Lasso,434.69189430021686,alpha=0.1528
+2,ElasticNet,434.6905727254358,"{'reg__alpha': 0.01, 'reg__l1_ratio': 0.9}"
+3,Poly(deg=2) + Ridge,346.58737246457815,alpha=2.9552

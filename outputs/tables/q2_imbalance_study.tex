@@ -1,0 +1,9 @@
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+ & Model & Accuracy & Macro_F1 & ROC_AUC & PR_AUC & Prec_no & Rec_no & F1_no & Prec_yes & Rec_yes & F1_yes \\
+\midrule
+0 & LogReg (Unweighted) & 0.8872 & 0.5773 & 0.7184 & 0.3341 & 0.8975 & 0.9850 & 0.9392 & 0.5385 & 0.1346 & 0.2154 \\
+1 & LogReg (class_weight='balanced') & 0.7190 & 0.5667 & 0.7216 & 0.3326 & 0.9266 & 0.7412 & 0.8236 & 0.2159 & 0.5481 & 0.3098 \\
+2 & LogReg (Train-Only Oversampling) & 0.7013 & 0.5553 & 0.7180 & 0.3256 & 0.9260 & 0.7200 & 0.8101 & 0.2057 & 0.5577 & 0.3005 \\
+\bottomrule
+\end{tabular}

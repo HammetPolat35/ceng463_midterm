@@ -1,0 +1,4 @@
+Criterion,Best_CV_Macro_F1,Train_Macro_F1,Val_Macro_F1,Val_Accuracy,Val_ROC_AUC,Actual_Depth,Num_Leaves,Best_Params
+gini,0.622179975938022,0.631276577280222,0.651348829493852,0.89712389380531,0.645066105769231,3,5,"{'clf__ccp_alpha': 0.002, 'clf__class_weight': None, 'clf__max_depth': 7, 'clf__min_samples_leaf': 5}"
+entropy,0.6295303351482,0.679882050168171,0.664016990291262,0.891592920353982,0.7040625,13,26,"{'clf__ccp_alpha': 0.002, 'clf__class_weight': None, 'clf__max_depth': None, 'clf__min_samples_leaf': 5}"
+log_loss,0.6295303351482,0.679882050168171,0.664016990291262,0.891592920353982,0.7040625,13,26,"{'clf__ccp_alpha': 0.002, 'clf__class_weight': None, 'clf__max_depth': None, 'clf__min_samples_leaf': 5}"

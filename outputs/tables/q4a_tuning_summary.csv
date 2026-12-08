@@ -1,0 +1,5 @@
+,Model,Train_Macro_F1,Best_CV_Macro_F1,Val_Macro_F1,Best_Params,Train_CV_Gap,Train_Val_Gap
+0,Decision Tree,0.6312765772802221,0.6221799759380223,0.651348829493852,"{'clf__ccp_alpha': 0.002, 'clf__class_weight': None, 'clf__max_depth': 7, 'clf__min_samples_leaf': 5}",0.009096601342199806,-0.02007225221362985
+1,Random Forest,0.69690427591982,0.6345011821128466,0.6344383316875911,"{'clf__class_weight': 'balanced', 'clf__max_depth': 6, 'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 5}",0.0624030938069734,0.06246594423222884
+2,AdaBoost,0.8116175526714703,0.6076341453861807,0.6156998074497995,"{'clf__estimator__class_weight': None, 'clf__estimator__max_depth': 2, 'clf__learning_rate': 1.0, 'clf__n_estimators': 100}",0.20398340728528963,0.19591774522167082
+3,HistGradientBoosting,0.8797361632424241,0.619391455435993,0.6451562254671063,"{'clf__class_weight': 'balanced', 'clf__learning_rate': 0.08, 'clf__max_iter': 100, 'clf__max_leaf_nodes': 31, 'clf__min_samples_leaf': 50}",0.26034470780643104,0.23457993777531783
